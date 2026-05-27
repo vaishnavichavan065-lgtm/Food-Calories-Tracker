@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login | FOOD CALORIE TRACKER</title>
+<link rel="stylesheet" href="/static/css/theme.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .week-nav {
+            display: flex;
+            justify-content: space-between;
+            overflow-x: auto;
+            gap: 10px;
+            margin-bottom: 25px;
+            padding-bottom: 5px;
+        }
+        .day-card-nav {
+            background: #1A1A1A;
+            border: 1px solid #333;
+            border-radius: 10px;
+            padding: 10px 15px;
+            text-align: center;
+            cursor: pointer;
+            flex: 1;
+            min-width: 60px;
+        }
+        .day-card-nav.active {
+            background: #DC2626;
+            border-color: #DC2626;
+            color: white;
+        }
+        .day-card-nav .day-name { font-size: 0.8rem; color: #888; margin-bottom: 2px; }
+        .day-card-nav.active .day-name { color: #ffcccc; }
+        .day-card-nav .day-num { font-size: 1.1rem; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="header" onclick="location.href='/'">
+        <div class="logo">📊 TRACK PROGRESS</div>
+    </div>
+
+    <div class="container">
+        <script>
+            async function deletePlanItem(itemId) {
+                if (!confirm('Are you sure you want to remove this item from your plan? This cannot be undone.')) return;
+                
+                const token = localStorage.getItem('token');
+                try {
+                    const response = await fetch(`/api/delete-plan-item/${itemId}`, {
+                        method: 'DELETE',
+                        headers: { 'Authorization': 'Bearer ' + token }
+                    });
+                    
+                    if (response.ok) {
+                        loadProgress(); // Refresh the entire view
+                    } else {
+                        alert('Failed to remove item from plan.');
+                    }
+                } catch (error) {
+                    console.error('Error removing plan item:', error);
+                }
+            }
+        </script>
+        <button class="btn" onclick="location.href='/dashboard'" style="background: #333; color: white; margin-bottom: 20px; display: flex; align-items: center; gap: 8px; width: auto;">
+            <i class="fas fa-arrow-left"></i> Back to Home
+        </button>
+
+        <!-- Week Navigation -->
+        <div class="week-nav" id="weekNav"></div>
+
+        <!-- Today's Overview -->
+        <div class="progress-card">
+            <h2 id="summaryTitle">📅 Daily Summary</h2>
+            <div style="display: flex; justify-content: space-around; text-align: center; margin-top: 20px;">
+                <div class="summary-stat">
+                    <div class="progress-circle">
+                        <span id="totalCalories">0</span>
+                        <small>Consumed</small>
+                    </div>
+                    <p id="calorieGoalDisplay">Goal: 2000</p>
+                </div>
+                <div class="summary-stat">
+                    <div class="progress-circle">
+                        <span id="skippedCalories" style="color: #e74c3c;">0</span>
+                        <small>Skipped</small>
+                    </div>
+                    <p>Missed Calories</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Water Tracker -->
+        <div class="progress-card">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <h2>💧 Water Intake</h2>
+                <span style="color: #3498db; font-weight: bold;">Goal: 8 Glasses</span>
+            </div>
+            <div style="text-align: center; margin-top: 20px;">
+                <div id="waterVisuals" style="display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; min-height: 40px;">
+                    <!-- Icons injected by JS -->
+                </div>
+                <div style="font-size: 1.5rem; margin-bottom: 15px; font-weight: bold;">
+                    <span id="waterCount">0</span> / 8
+                </div>
+                <div>
+                    <button class="btn" onclick="updateWater('add')" style="background: #3498db; border: none;"><i class="fas fa-plus"></i> Drink</button>
+                    <button class="btn" onclick="updateWater('remove')" style="background: #333; border: 1px solid #555;"><i class="fas fa-minus"></i></button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Meal Log -->
+        <div class="progress-card">
+            <h3 style="margin-bottom: 15px;">🍽️ Daily Intake Tracker</h3>
+            <div id="dailyTracker"></div>
+        </div>
+
+        <!-- Weekly Progress -->
+        <div class="progress-card">
+            <h3>📈 Weekly Calories</h3>
+            <div class="chart" id="weeklyChart">
+                <p style="text-align: center; color: #888;">Loading chart...</p>
+            </div>
+        </div>
+
+        <!-- Quick Actions -->
+        <div style="text-align: center; margin-top: 2rem;">
+            <button class="btn" onclick="location.href='/create-plan?edit=true'">Add Food</button>
+            <button id="btn-delete-plan" class="btn" onclick="deletePlan()" style="background: #333; border: 1px solid #DC2626; display: none;">Delete Plan</button>
+        </div>
+    </div>
+
+    <script>
+        let currentSelectedDate = new Date().toISOString().split('T')[0];
+
+        async function deleteMeal(logId) {
+            if (!confirm('Are you sure you want to delete this meal?')) return;
+            
+            const token = localStorage.getItem('token');
+            try {
+                const response = await fetch(`/api/delete-food/${logId}`, {
+                    method: 'DELETE',
+                    headers: { 'Authorization': 'Bearer ' + token }
+                });
+                
+                if (response.ok) {
+                    loadProgress(); // Refresh list
+                    loadChart();    // Refresh chart
+                } else {
+                    alert('Failed to delete meal');
+                }
+            } catch (error) {
+                console.error('Error deleting meal:', error);
+            }
+        }
+
+        async function editMeal(id, currentName, currentQty, currentCals) {
+            const newName = prompt("Update Food Name:", currentName);
+            if (newName === null) return;
+
+            const newQty = prompt("Update Quantity:", currentQty);
+            if (newQty === null) return;
+            
+            const newCals = prompt("Update Calories:", currentCals);
+            if (newCals === null) return;
+
+            const token = localStorage.getItem('token');
+            try {
+                const response = await fetch(`/api/update-log/${id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+                    body: JSON.stringify({ food_name: newName, quantity: newQty, calories: newCals })
+                });
+                
+                if (response.ok) {
+                    loadProgress();
+                } else {
+                    alert('Failed to update meal');
+                }
+            } catch (e) { console.error(e); }
+        }
+
+        async function deletePlan() {
+            if (!confirm('Are you sure you want to delete your diet plan?')) return;
+            
+            const token = localStorage.getItem('token');
+            try {
+                const response = await fetch('/api/delete-plan', {
+                    method: 'DELETE',
+                    headers: { 'Authorization': 'Bearer ' + token }
+                });
+                
+                if (response.ok) {
+                    loadProgress(currentSelectedDate); // Refresh list to remove planned items
+                } else {
+                    alert('Failed to delete plan');
+                }
+            } catch (error) {
+                console.error('Error deleting plan:', error);
+            }
+        }
+
+        async function loadProgress(dateStr = null) {
+            const token = localStorage.getItem('token');
+            if (!token) {
+                window.location.href = 'login.html';
+                return;
+            }
+            
+            // If no date provided, use globally selected date or today
+            const queryDate = dateStr || currentSelectedDate;
+            
+            try {
+                // Fetch Logs
+                const logsRes = await fetch(`/api/logs?date=${queryDate}`, {
+                    headers: { 'Authorization': 'Bearer ' + token }
+                });
+                const logsData = await logsRes.json();
+                
+                // Fetch Plan
+                const planRes = await fetch(`/api/get-plan?date=${queryDate}`, {
+                    headers: { 'Authorization': 'Bearer ' + token }
+                });
+                const planData = await planRes.json();
+                
+                // Update buttons based on plan existence
+                if (planData.success && planData.plan) {
+                    document.getElementById('btn-delete-plan').style.display = 'inline-block';
+                } else {
+                    document.getElementById('btn-delete-plan').style.display = 'none';
+                }
+                
+                renderDailyTracker(logsData.logs, planData.plan);
+                loadWater(); // Load water data
+                
+            } catch (error) {
+                console.error('Error loading progress:', error);
+            }
+        }
+        
+        function renderDailyTracker(logs, plan) {
+            const container = document.getElementById('dailyTracker');
+            container.innerHTML = '';
+            
+            const mealTypes = ['Breakfast', 'Lunch', 'Dinner', 'Snacks'];
+            let totalConsumed = 0;
+            let totalSkipped = 0;
+            
+            mealTypes.forEach(type => {
+                // Get planned items for this type
+                const plannedItems = plan && plan.meals ? (plan.meals.find(m => m.type === type)?.items || []) : [];
+                
+                // Get logs for this type
+                const typeLogs = logs.filter(l => l.meal_type === type);
+                
+                // Calculate totals
+                const consumedCals = typeLogs.filter(l => l.status === 'consumed').reduce((sum, l) => sum + l.calories, 0);
+                totalConsumed += consumedCals;
+                
+                const skippedCals = typeLogs.filter(l => l.status === 'skipped').reduce((sum, l) => sum + l.calories, 0);
+                totalSkipped += skippedCals;
+
+                let html = `
+                    <div class="meal-section">
+                        <div class="meal-header">
+                            <span style="font-weight: bold; color: #DC2626;">${type}</span>
+                            <span style="font-size: 0.9em;">${consumedCals} kcal</span>
+                        </div>
+                        <div class="meal-content">
+                `;
+                
+                // Render Planned Items (Matched with logs)
+                plannedItems.forEach(item => {
+                    // Check if this planned item is already logged (by name fuzzy match)
+                    const existingLog = typeLogs.find(l => l.food_name.toLowerCase() === item.name.toLowerCase());
+                    
+                    if (existingLog) {
+                        // Render as logged item
+                        html += renderLogItem(existingLog, true);
+                        // Remove from typeLogs so we don't show it twice
+                        const idx = typeLogs.indexOf(existingLog);
+                        if (idx > -1) typeLogs.splice(idx, 1);
+                    } else {
+                        // Render as pending plan item
+                        html += `
+                            <div class="food-item-row" style="align-items: center;">
+                                <div style="display: flex; align-items: center; gap: 10px;">
+                                    <img src="${item.image || 'https://via.placeholder.com/40'}" style="width: 40px; height: 40px; border-radius: 5px; object-fit: cover; background: #333;">
+                                    <div>
+                                        <div>${item.name}</div>
+                                        <div style="font-size: 0.8em; color: #666;">${item.quantity} - ${item.calories} cal</div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <button class="status-btn btn-consumed" onclick="logPlanItem('${item.name.replace(/'/g, `\\'`)}', ${item.calories}, '${type}', '${item.quantity.replace(/'/g, `\\'`)}', 'consumed', '${item.image || ''}')">Eat</button>
+                                    <button class="status-btn btn-skipped" onclick="logPlanItem('${item.name.replace(/'/g, `\\'`)}', ${item.calories}, '${type}', '${item.quantity.replace(/'/g, `\\'`)}', 'skipped', '${item.image || ''}')">Skip</button>
+                                    <button onclick="deletePlanItem(${item.id})" style="background: none; border: none; color: #DC2626; cursor: pointer; margin-left: 5px; font-size: 1.2em; vertical-align: middle;">&times;</button>
+                                </div>
+                            </div>
+                        `;
+                    }
+                });
+                
+                // Render remaining logs (Extras added manually)
+                typeLogs.forEach(log => {
+                    html += renderLogItem(log, false);
+                });
+                
+                html += `</div></div>`;
+                container.innerHTML += html;
+            });
+            
+            document.getElementById('totalCalories').textContent = totalConsumed;
+            document.getElementById('skippedCalories').textContent = totalSkipped;
+        }
+        
+        function renderLogItem(log, isPlanned) {
+            const isSkipped = log.status === 'skipped';
+            const opacity = isSkipped ? '0.5' : '1';
+            const textDec = isSkipped ? 'line-through' : 'none';
+            
+            return `
+                <div class="food-item-row" style="opacity: ${opacity}; align-items: center;">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <img src="${log.image || 'https://via.placeholder.com/40'}" style="width: 40px; height: 40px; border-radius: 5px; object-fit: cover; background: #333;">
+                        <div>
+                            <div style="text-decoration: ${textDec}">${log.food_name} ${isPlanned ? '<i class="fas fa-check-circle" style="color: #2ecc71; font-size: 0.8em;" title="Planned"></i>' : ''}</div>
+                            <div style="font-size: 0.8em; color: #666;">${log.quantity} - ${log.calories} cal</div>
+                        </div>
+                    </div>
+                    <div>
+                        <button class="status-btn ${!isSkipped ? 'btn-consumed' : 'btn-skipped'}" onclick="updateLogStatus(${log.id}, 'consumed')">Eat</button>
+                        <button class="status-btn btn-skipped ${isSkipped ? 'active' : ''}" onclick="updateLogStatus(${log.id}, 'skipped')">Skip</button>
+                        <button onclick="editMeal(${log.id}, '${log.food_name.replace(/'/g, "\\'")}', '${log.quantity}', ${log.calories})" style="background: none; border: none; color: #3498db; cursor: pointer; margin-left: 5px;"><i class="fas fa-edit"></i></button>
+                        <button onclick="deleteMeal(${log.id})" style="background: none; border: none; color: #DC2626; cursor: pointer; margin-left: 5px;">&times;</button>
+                    </div>
+                </div>
+            `;
+        }
+        
+        async function logPlanItem(name, cals, type, qty, status, image) {
+            const token = localStorage.getItem('token');
+            await fetch('/api/add-food', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+                body: JSON.stringify({ food_name: name, calories: cals, meal_type: type, quantity: qty, status: status, image_url: image })
+            });
+            loadProgress(currentSelectedDate);
+        }
+        
+        async function updateLogStatus(id, status) {
+            const token = localStorage.getItem('token');
+            await fetch(`/api/update-log/${id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+                body: JSON.stringify({ status: status })
+            });
+            loadProgress(currentSelectedDate);
+        }
+        
+        async function addManualLog(type) {
+            const name = prompt("Food Name:");
+            if(!name) return;
+            const cals = prompt("Calories:");
+            if(!cals) return;
+            
+            const token = localStorage.getItem('token');
+            try {
+                const response = await fetch('/api/add-food', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+                    body: JSON.stringify({ 
+                        food_name: name, 
+                        calories: parseInt(cals), 
+                        meal_type: type, 
+                        quantity: '1 serving', 
+                        status: 'consumed' 
+                    })
+                });
+                
+                if(response.ok) {
+                    window.location.href = 'create-plan.html?edit=true';
+                }
+            } catch(e) { console.error(e); }
+        }
+
+        async function loadWater() {
+            const token = localStorage.getItem('token');
+            try {
+                const response = await fetch('/api/water', {
+                    headers: { 'Authorization': 'Bearer ' + token }
+                });
+                const data = await response.json();
+                renderWater(data.glasses);
+            } catch (e) { console.error(e); }
+        }
+
+        async function updateWater(action) {
+            const token = localStorage.getItem('token');
+            try {
+                const response = await fetch('/api/water', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+                    body: JSON.stringify({ action: action })
+                });
+                const data = await response.json();
+                if(data.success) renderWater(data.glasses);
+            } catch (e) { console.error(e); }
+        }
+
+        function renderWater(count) {
+            document.getElementById('waterCount').textContent = count;
+            const container = document.getElementById('waterVisuals');
+            container.innerHTML = '';
+            for(let i=0; i<8; i++) {
+                const filled = i < count;
+                const color = filled ? '#3498db' : '#333';
+                container.innerHTML += `<i class="fas fa-glass-whiskey" style="font-size: 2rem; color: ${color}; transition: color 0.3s;"></i>`;
+            }
+            if(count > 8) {
+                container.innerHTML += `<span style="font-size: 1.5rem; color: #3498db; align-self: center; margin-left: 5px;">+${count-8}</span>`;
+            }
+        }
+
+        async function loadChart() {
+            const token = localStorage.getItem('token');
+            if (!token) return;
+
+            try {
+                const response = await fetch('/api/calories-history', {
+                    headers: { 'Authorization': 'Bearer ' + token }
+                });
+                const data = await response.json();
+                
+                const chartDiv = document.getElementById('weeklyChart');
+                chartDiv.innerHTML = '';
+                
+                // Calculate max for percentage (min 2000 to keep scale realistic)
+                const values = Object.values(data);
+                const maxVal = Math.max(...values, 2000);
+                
+                for (const [day, calories] of Object.entries(data)) {
+                    const percent = Math.min((calories / maxVal) * 100, 100);
+                    chartDiv.innerHTML += `
+                        <div style="margin-bottom: 8px;">
+                            <span style="display:inline-block; width: 35px; font-size: 0.9em; color: #ccc;">${day}</span> 
+                            <div class="chart-bar" style="width: ${percent}%; display: inline-block; vertical-align: middle; margin: 0;">
+                                <span style="padding-left: 8px; font-size: 0.8em; color: white; text-shadow: 1px 1px 2px black;">${calories > 0 ? calories : ''}</span>
+                            </div>
+                        </div>`;
+                }
+            } catch (error) {
+                console.error('Error loading chart:', error);
+            }
+        }
+        
+        // Generate Week Navigation
+        function generateWeekNav() {
+            const container = document.getElementById('weekNav');
+            const today = new Date();
+            const currentDay = today.getDay(); // 0-6
+            const diff = today.getDate() - currentDay + (currentDay == 0 ? -6 : 1); // Adjust when day is sunday
+            
+            // Start from Monday
+            const startOfWeek = new Date(today.setDate(diff)); 
+            
+            const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+            
+            let html = '';
+            for (let i = 0; i < 7; i++) {
+                const d = new Date(startOfWeek);
+                d.setDate(startOfWeek.getDate() + i);
+                const dateStr = d.toISOString().split('T')[0];
+                const dayNum = d.getDate();
+                const isToday = dateStr === new Date().toISOString().split('T')[0];
+                const activeClass = dateStr === currentSelectedDate ? 'active' : '';
+
+                html += `<div class="day-card-nav ${activeClass}" onclick="selectDate('${dateStr}', this)">
+                            <div class="day-name">${days[i]}</div>
+                            <div class="day-num">${dayNum}</div>
+                         </div>`;
+            }
+            container.innerHTML = html;
+        }
+
+        function selectDate(dateStr, element) {
+            currentSelectedDate = dateStr;
+            
+            // UI Update
+            document.querySelectorAll('.day-card-nav').forEach(el => el.classList.remove('active'));
+            element.classList.add('active');
+            
+            // Update Title
+            const d = new Date(dateStr);
+            document.getElementById('summaryTitle').textContent = `📅 Summary: ${d.toDateString()}`;
+            
+            loadProgress(dateStr);
+        }
+
+        // Load on startup
+        generateWeekNav();
+        loadProgress(currentSelectedDate);
+        loadChart();
+    </script>
+</body>
+</html>

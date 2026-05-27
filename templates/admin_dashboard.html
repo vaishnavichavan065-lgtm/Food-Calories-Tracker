@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard | Food Tracker</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+        body { background: #0F0F0F; color: #eee; }
+        
+        .sidebar { width: 250px; height: 100vh; background: #050505; border-right: 1px solid #222; position: fixed; padding: 20px; }
+        .main-content { margin-left: 250px; padding: 30px; }
+        
+        .logo { color: #DC2626; font-size: 1.5rem; font-weight: bold; margin-bottom: 40px; display: flex; align-items: center; gap: 10px; }
+        
+        .nav-item { padding: 12px 15px; color: #888; cursor: pointer; border-radius: 8px; margin-bottom: 5px; transition: 0.3s; display: flex; align-items: center; gap: 10px; text-decoration: none; }
+        .nav-item:hover, .nav-item.active { background: #1A1A1A; color: white; }
+        .nav-item.active { border-left: 3px solid #DC2626; }
+        
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; }
+        .header-left { display: flex; align-items: center; gap: 20px; }
+        .logout-btn { background: #1A1A1A; color: #DC2626; border: 1px solid #333; padding: 8px 15px; border-radius: 5px; cursor: pointer; }
+        
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom: 30px; }
+        .stat-card { background: #1A1A1A; padding: 20px; border-radius: 10px; border: 1px solid #333; }
+        .stat-value { font-size: 2rem; font-weight: bold; color: white; margin-top: 10px; }
+        .stat-label { color: #888; font-size: 0.9rem; }
+        
+        .users-table { width: 100%; border-collapse: collapse; background: #1A1A1A; border-radius: 10px; overflow: hidden; }
+        .users-table th, .users-table td { padding: 15px; text-align: left; border-bottom: 1px solid #333; }
+        .users-table th { background: #111; color: #888; font-weight: 600; font-size: 0.9rem; }
+        .users-table tr:hover { background: #222; }
+        
+        .user-profile { display: flex; align-items: center; gap: 10px; }
+        .avatar { width: 35px; height: 35px; border-radius: 50%; background: #333; object-fit: cover; }
+        
+        .badge { padding: 4px 8px; border-radius: 10px; font-size: 0.75rem; font-weight: bold; }
+        .badge-goal { background: rgba(52, 152, 219, 0.2); color: #3498db; }
+        .badge-active { background: rgba(46, 204, 113, 0.2); color: #2ecc71; }
+        .badge-disabled { background: rgba(231, 76, 60, 0.2); color: #e74c3c; }
+        .btn-sm { padding: 5px 10px; border-radius: 5px; border: none; cursor: pointer; font-size: 0.8rem; }
+        .search-input { padding: 8px 12px; background: #000; border: 1px solid #333; color: white; border-radius: 5px; width: 250px; }
+        
+        .details-row { display: none; background: #111; }
+        .details-content { padding: 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .log-item { display: flex; justify-content: space-between; padding: 8px; border-bottom: 1px solid #333; font-size: 0.9rem; }
+
+        /* Modal Styles */
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 1000; justify-content: center; align-items: center; }
+        .modal-content { background: #1A1A1A; width: 90%; max-width: 800px; max-height: 80vh; border-radius: 10px; border: 1px solid #333; display: flex; flex-direction: column; }
+        .modal-header { padding: 20px; border-bottom: 1px solid #333; display: flex; justify-content: space-between; align-items: center; }
+        .modal-body { padding: 20px; overflow-y: auto; }
+        .close-btn { background: none; border: none; color: #888; font-size: 1.5rem; cursor: pointer; }
+        
+        .logs-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+        .logs-table th { text-align: left; padding: 10px; border-bottom: 1px solid #444; color: #DC2626; }
+        .logs-table td { padding: 10px; border-bottom: 1px solid #333; color: #ccc; }
+        .meal-badge { padding: 3px 8px; border-radius: 4px; font-size: 0.8rem; background: #333; color: white; }
+        .meal-Breakfast { border-left: 3px solid #f1c40f; }
+        .meal-Lunch { border-left: 3px solid #e67e22; }
+        .meal-Dinner { border-left: 3px solid #9b59b6; }
+        .meal-Snacks { border-left: 3px solid #2ecc71; }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <div class="logo">
+            <i class="fas fa-shield-alt"></i> Admin Panel
+        </div>
+        <a href="/admin/dashboard" class="nav-item active"><i class="fas fa-users"></i> User Management</a>
+        <a href="/admin/food" class="nav-item"><i class="fas fa-utensils"></i> Food Data</a>
+        <a href="/admin/analytics" class="nav-item"><i class="fas fa-chart-bar"></i> Analytics</a>
+        <a href="/admin/settings" class="nav-item"><i class="fas fa-cog"></i> Settings</a>
+    </div>
+
+    <div class="main-content">
+        <div class="header">
+            <div class="header-left">
+                <h2>User Overview</h2>
+                <input type="text" id="userSearch" class="search-input" placeholder="Search users by name or email...">
+            </div>
+            <button class="logout-btn" onclick="logout()">Logout</button>
+        </div>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-label">Total Users</div>
+                <div class="stat-value" id="totalUsers">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Active Today</div>
+                <div class="stat-value" id="activeUsers">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Total Plans Created</div>
+                <div class="stat-value" id="totalPlans">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Total Food Logs</div>
+                <div class="stat-value" id="totalCalories">0</div>
+            </div>
+        </div>
+
+        <table class="users-table">
+            <thead>
+                <tr>
+                    <th>User</th>
+                    <th>Status</th>
+                    <th>Email</th>
+                    <th>Goal</th>
+                    <th>Today's Calories</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody id="usersTableBody">
+                <!-- Users will be loaded here -->
+            </tbody>
+        </table>
+    </div>
+
+    <!-- User Logs Modal -->
+    <div id="logsModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modalTitle">User Activity Log</h3>
+                <button class="close-btn" onclick="closeModal()">&times;</button>
+            </div>
+            <div class="modal-body" id="modalBody">
+                <p style="text-align: center; color: #888;">Loading...</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let allUsers = [];
+
+        async function loadData(query = '') {
+            const token = localStorage.getItem('admin_token');
+            if (!token) {
+                window.location.href = '/admin/login';
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/admin/users?q=${query}`, {
+                    headers: { 'Authorization': 'Bearer ' + token }
+                });
+                const data = await response.json();
+
+                if (data.success) {
+                    renderUsers(data.users);
+                } else {
+                    alert('Unauthorized');
+                    window.location.href = '/admin/login';
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        function renderUsers(users) {
+            // Update stats only on initial load
+            if (allUsers.length === 0) {
+                allUsers = users;
+                document.getElementById('totalUsers').textContent = users.length;
+                document.getElementById('activeUsers').textContent = users.filter(u => u.today_logs.length > 0).length;
+                // These stats come from analytics now, but we can keep a rough count here
+                document.getElementById('totalCalories').textContent = users.reduce((sum, u) => sum + u.logs_count, 0);
+            }
+
+            document.getElementById('totalUsers').textContent = users.length;
+            
+            const tbody = document.getElementById('usersTableBody');
+            tbody.innerHTML = '';
+
+            users.forEach(user => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>
+                        <div class="user-profile">
+                            <img src="${user.profile_image || 'https://ui-avatars.com/api/?name=' + user.username}" class="avatar">
+                            <span>${user.username}</span>
+                        </div>
+                    </td>
+                    <td><span class="badge ${user.is_active ? 'badge-active' : 'badge-disabled'}">${user.is_active ? 'Active' : 'Disabled'}</span></td>
+                    <td>${user.email}</td>
+                    <td><span class="badge badge-goal">${user.goal}</span></td>
+                    <td>${user.total_calories} kcal</td>
+                    <td>
+                        <button onclick="viewUserLogs(${user.id}, '${user.username}')" class="btn-sm" style="background: #333; color: white;">Logs</button>
+                        <button onclick="toggleUserActive(${user.id})" class="btn-sm" style="background: #444; color: white;">
+                            ${user.is_active ? 'Disable' : 'Enable'}
+                        </button>
+                        <button onclick="deleteUser(${user.id}, '${user.username}')" class="btn-sm" style="background: #5c0a0a; color: #ffc2c2;">Delete</button>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+
+        async function viewUserLogs(userId, username) {
+            const modal = document.getElementById('logsModal');
+            const modalBody = document.getElementById('modalBody');
+            document.getElementById('modalTitle').textContent = `Activity Log: ${username}`;
+            modal.style.display = 'flex';
+            modalBody.innerHTML = '<p style="text-align: center; color: #888;"><i class="fas fa-spinner fa-spin"></i> Loading logs...</p>';
+
+            const token = localStorage.getItem('admin_token');
+            try {
+                const response = await fetch(`/api/admin/user/${userId}/logs`, {
+                    headers: { 'Authorization': 'Bearer ' + token }
+                });
+                const data = await response.json();
+
+                if (data.success && data.logs.length > 0) {
+                    let html = '<table class="logs-table"><thead><tr><th>Date</th><th>Meal</th><th>Food Item</th><th>Qty</th><th>Calories</th></tr></thead><tbody>';
+                    
+                    data.logs.forEach(log => {
+                        html += `
+                            <tr>
+                                <td>${log.date}</td>
+                                <td><span class="meal-badge meal-${log.meal_type}">${log.meal_type}</span></td>
+                                <td>${log.food_name}</td>
+                                <td>${log.quantity}</td>
+                                <td style="color: #DC2626; font-weight: bold;">${log.calories}</td>
+                            </tr>
+                        `;
+                    });
+                    html += '</tbody></table>';
+                    modalBody.innerHTML = html;
+                } else {
+                    modalBody.innerHTML = '<p style="text-align: center; color: #888;">No activity logs found for this user.</p>';
+                }
+            } catch (e) {
+                console.error(e);
+                modalBody.innerHTML = '<p style="text-align: center; color: #DC2626;">Error loading logs.</p>';
+            }
+        }
+
+        function closeModal() {
+            document.getElementById('logsModal').style.display = 'none';
+        }
+
+        async function toggleUserActive(userId) {
+            const token = localStorage.getItem('admin_token');
+            try {
+                const response = await fetch(`/api/admin/user/${userId}/toggle-active`, {
+                    method: 'PUT',
+                    headers: { 'Authorization': 'Bearer ' + token }
+                });
+                const data = await response.json();
+                if (data.success) {
+                    alert(data.message);
+                    loadData(document.getElementById('userSearch').value);
+                } else {
+                    alert('Error: ' + data.error);
+                }
+            } catch (e) { console.error(e); }
+        }
+
+        async function deleteUser(userId, username) {
+            if (!confirm(`Are you sure you want to PERMANENTLY DELETE user '${username}' and all their data? This action cannot be undone.`)) return;
+            const token = localStorage.getItem('admin_token');
+            try {
+                const response = await fetch(`/api/admin/user/${userId}`, {
+                    method: 'DELETE',
+                    headers: { 'Authorization': 'Bearer ' + token }
+                });
+                const data = await response.json();
+                if (data.success) {
+                    alert(data.message);
+                    loadData(); // Full refresh
+                } else {
+                    alert('Error: ' + data.error);
+                }
+            } catch (e) { console.error(e); }
+        }
+
+        function logout() {
+            localStorage.removeItem('admin_token');
+            window.location.href = '/admin/login';
+        }
+
+        // Search functionality
+        let searchDebounce;
+        document.getElementById('userSearch').addEventListener('input', (e) => {
+            clearTimeout(searchDebounce);
+            searchDebounce = setTimeout(() => loadData(e.target.value), 300);
+        });
+
+        loadData();
+    </script>
+</body>
+</html>

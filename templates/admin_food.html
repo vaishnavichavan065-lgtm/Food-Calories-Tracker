@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Food Management | Admin</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+        body { background: #0F0F0F; color: #eee; }
+        .sidebar { width: 250px; height: 100vh; background: #050505; border-right: 1px solid #222; position: fixed; padding: 20px; }
+        .main-content { margin-left: 250px; padding: 30px; }
+        .logo { color: #DC2626; font-size: 1.5rem; font-weight: bold; margin-bottom: 40px; display: flex; align-items: center; gap: 10px; }
+        .nav-item { padding: 12px 15px; color: #888; cursor: pointer; border-radius: 8px; margin-bottom: 5px; transition: 0.3s; display: flex; align-items: center; gap: 10px; text-decoration: none; }
+        .nav-item:hover, .nav-item.active { background: #1A1A1A; color: white; }
+        .nav-item.active { border-left: 3px solid #DC2626; }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; }
+        .logout-btn { background: #1A1A1A; color: #DC2626; border: 1px solid #333; padding: 8px 15px; border-radius: 5px; cursor: pointer; }
+        .btn { padding: 10px 15px; border-radius: 5px; border: none; cursor: pointer; font-weight: bold; }
+        .btn-primary { background: #DC2626; color: white; }
+        .btn-secondary { background: #333; color: white; }
+        .btn-danger { background: #5c0a0a; color: #ffc2c2; }
+        
+        .food-table { width: 100%; border-collapse: collapse; background: #1A1A1A; border-radius: 10px; overflow: hidden; }
+        .food-table th, .food-table td { padding: 12px 15px; text-align: left; border-bottom: 1px solid #333; }
+        .food-table th { background: #111; color: #888; font-size: 0.9rem; }
+        .food-table tr:hover { background: #222; }
+        .food-table td { font-size: 0.95rem; }
+
+        /* Modal Styles */
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 1000; justify-content: center; align-items: center; }
+        .modal-content { background: #1A1A1A; width: 90%; max-width: 600px; border-radius: 10px; border: 1px solid #333; display: flex; flex-direction: column; }
+        .modal-header { padding: 20px; border-bottom: 1px solid #333; display: flex; justify-content: space-between; align-items: center; }
+        .modal-body { padding: 20px; overflow-y: auto; max-height: 70vh; }
+        .close-btn { background: none; border: none; color: #888; font-size: 1.5rem; cursor: pointer; }
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; color: #888; margin-bottom: 5px; font-size: 0.9rem; }
+        .form-control { width: 100%; padding: 10px; background: #000; border: 1px solid #333; color: white; border-radius: 5px; }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <div class="logo"><i class="fas fa-shield-alt"></i> Admin Panel</div>
+        <a href="/admin/dashboard" class="nav-item"><i class="fas fa-users"></i> User Management</a>
+        <a href="/admin/food" class="nav-item active"><i class="fas fa-utensils"></i> Food Data</a>
+        <a href="/admin/analytics" class="nav-item"><i class="fas fa-chart-bar"></i> Analytics</a>
+        <a href="/admin/settings" class="nav-item"><i class="fas fa-cog"></i> Settings</a>
+    </div>
+
+    <div class="main-content">
+        <div class="header">
+            <h2>Food Database Management</h2>
+            <div>
+                <button class="btn btn-primary" onclick="openFoodModal()"><i class="fas fa-plus"></i> Add New Food</button>
+                <button class="logout-btn" onclick="logout()">Logout</button>
+            </div>
+        </div>
+
+        <table class="food-table">
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Category</th>
+                    <th>Calories</th>
+                    <th>Protein</th>
+                    <th>Carbs</th>
+                    <th>Fat</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody id="foodTableBody">
+                <!-- Food items will be loaded here -->
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Food Edit/Add Modal -->
+    <div id="foodModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modalTitle">Add New Food</h3>
+                <button class="close-btn" onclick="closeFoodModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="foodForm">
+                    <input type="hidden" id="foodId">
+                    <div class="form-group">
+                        <label for="foodName">Food Name</label>
+                        <input type="text" id="foodName" class="form-control" required>
+                    </div>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="foodCategory">Category</label>
+                            <select id="foodCategory" class="form-control">
+                                <option>fruits</option>
+                                <option>veg_foods</option>
+                                <option>nonveg_foods</option>
+                                <option>fast_foods</option>
+                                <option>general</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="foodCalories">Calories</label>
+                            <input type="number" step="0.1" id="foodCalories" class="form-control" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="foodProtein">Protein (g)</label>
+                            <input type="number" step="0.1" id="foodProtein" class="form-control">
+                        </div>
+                        <div class="form-group">
+                            <label for="foodCarbs">Carbs (g)</label>
+                            <input type="number" step="0.1" id="foodCarbs" class="form-control">
+                        </div>
+                        <div class="form-group">
+                            <label for="foodFat">Fat (g)</label>
+                            <input type="number" step="0.1" id="foodFat" class="form-control">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="foodImage">Image URL (Optional)</label>
+                        <input type="text" id="foodImage" class="form-control">
+                    </div>
+                    <div style="text-align: right;">
+                        <button type="submit" class="btn btn-primary">Save Food</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const token = localStorage.getItem('admin_token');
+
+        function logout() {
+            localStorage.removeItem('admin_token');
+            window.location.href = '/admin/login';
+        }
+
+        async function loadFoods() {
+            if (!token) { logout(); return; }
+            try {
+                const response = await fetch('/api/admin/foods', {
+                    headers: { 'Authorization': 'Bearer ' + token }
+                });
+                const data = await response.json();
+                if (data.success) {
+                    renderTable(data.foods);
+                } else {
+                    alert('Failed to load food data.');
+                }
+            } catch (e) { console.error(e); }
+        }
+
+        function renderTable(foods) {
+            const tbody = document.getElementById('foodTableBody');
+            tbody.innerHTML = '';
+            foods.forEach(food => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${food.name}</td>
+                    <td>${food.category}</td>
+                    <td>${food.calories}</td>
+                    <td>${food.protein || '-'}</td>
+                    <td>${food.carbs || '-'}</td>
+                    <td>${food.fat || '-'}</td>
+                    <td>
+                        <button class="btn btn-secondary" onclick='openFoodModal(${JSON.stringify(food)})'><i class="fas fa-edit"></i></button>
+                        <button class="btn btn-danger" onclick="deleteFood(${food.id})"><i class="fas fa-trash"></i></button>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+
+        function openFoodModal(food = null) {
+            const form = document.getElementById('foodForm');
+            form.reset();
+            if (food) {
+                document.getElementById('modalTitle').textContent = 'Edit Food';
+                document.getElementById('foodId').value = food.id;
+                document.getElementById('foodName').value = food.name;
+                document.getElementById('foodCategory').value = food.category;
+                document.getElementById('foodCalories').value = food.calories;
+                document.getElementById('foodProtein').value = food.protein;
+                document.getElementById('foodCarbs').value = food.carbs;
+                document.getElementById('foodFat').value = food.fat;
+                document.getElementById('foodImage').value = food.image;
+            } else {
+                document.getElementById('modalTitle').textContent = 'Add New Food';
+                document.getElementById('foodId').value = '';
+            }
+            document.getElementById('foodModal').style.display = 'flex';
+        }
+
+        function closeFoodModal() {
+            document.getElementById('foodModal').style.display = 'none';
+        }
+
+        document.getElementById('foodForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const id = document.getElementById('foodId').value;
+            const payload = {
+                name: document.getElementById('foodName').value,
+                category: document.getElementById('foodCategory').value,
+                calories: parseFloat(document.getElementById('foodCalories').value),
+                protein: parseFloat(document.getElementById('foodProtein').value) || 0,
+                carbs: parseFloat(document.getElementById('foodCarbs').value) || 0,
+                fat: parseFloat(document.getElementById('foodFat').value) || 0,
+                image: document.getElementById('foodImage').value,
+            };
+
+            const url = id ? `/api/admin/food/${id}` : '/api/admin/foods';
+            const method = id ? 'PUT' : 'POST';
+
+            try {
+                const response = await fetch(url, {
+                    method: method,
+                    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+                    body: JSON.stringify(payload)
+                });
+                const data = await response.json();
+                if (data.success) {
+                    closeFoodModal();
+                    loadFoods();
+                } else {
+                    alert('Error: ' + data.error);
+                }
+            } catch (e) {
+                console.error(e);
+                alert('An error occurred.');
+            }
+        });
+
+        async function deleteFood(id) {
+            if (!confirm('Are you sure you want to permanently delete this food item?')) return;
+            try {
+                const response = await fetch(`/api/admin/food/${id}`, {
+                    method: 'DELETE',
+                    headers: { 'Authorization': 'Bearer ' + token }
+                });
+                const data = await response.json();
+                if (data.success) {
+                    loadFoods();
+                } else {
+                    alert('Error: ' + data.error);
+                }
+            } catch (e) {
+                console.error(e);
+                alert('An error occurred.');
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', loadFoods);
+    </script>
+</body>
+</html>

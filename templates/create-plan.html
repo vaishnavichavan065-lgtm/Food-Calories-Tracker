@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login | FOOD CALORIE TRACKER</title>
+<link rel="stylesheet" href="/static/css/theme.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="header" onclick="location.href='/'">
+        <div class="logo">🔥 CREATE DIET PLAN</div>
+    </div>
+
+    <div class="container">
+        <button class="btn" onclick="location.href='/dashboard'" style="background: #333; color: white; margin-bottom: 20px; display: flex; align-items: center; gap: 8px; width: auto;">
+            <i class="fas fa-arrow-left"></i> Back to Home
+        </button>
+
+        <!-- Step 1: Goal -->
+        <div class="step active" id="step1">
+            <h2>🎯 Select Your Goal</h2>
+            <div class="goal-card" onclick="selectGoal('weight-loss')">
+                <h3>⚖️ Weight Loss</h3>
+                <p>Calorie deficit for fat loss</p>
+            </div>
+            <div class="goal-card" onclick="selectGoal('maintenance')">
+                <h3>⚡ Weight Maintenance</h3>
+                <p>Maintain current weight</p>
+            </div>
+            <div class="goal-card" onclick="selectGoal('muscle-gain')">
+                <h3>💪 Muscle Gain</h3>
+                <p>Calorie surplus for muscle growth</p>
+            </div>
+            <div class="goal-card" onclick="selectGoal('weight-gain')">
+                <h3>📈 Weight Gain</h3>
+                <p>Surplus for overall mass</p>
+            </div>
+        </div>
+
+        <!-- Step 2: Details -->
+        <div class="step" id="step2">
+            <h2>👤 Personal Details</h2>
+            <div class="form-group">
+                <label>Gender</label>
+                <select id="gender">
+                    <option value="male">Male</option>
+                    <option value="female">Female</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Age</label>
+                <input type="number" id="age" placeholder="Enter your age" min="10" max="100">
+            </div>
+            <div class="form-group">
+                <label>Weight (kg)</label>
+                <input type="number" id="weight" placeholder="Enter your weight" min="20" max="300">
+            </div>
+            <div class="form-group">
+                <label>Height (cm)</label>
+                <input type="number" id="height" placeholder="Enter your hight" min="50" max="250">
+            </div>
+            <div class="form-group">
+                <label>Activity Level</label>
+                <select id="activity">
+                    <option>Sedentary</option>
+                    <option>Lightly Active</option>
+                    <option>Very Active</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Step 3: Preferences -->
+        <div class="step" id="step3">
+            <h2>🍽️ Diet Preferences</h2>
+            <div class="pref-card" onclick="selectPreference('vegetarian')">
+                <h3>🥬 Vegetarian</h3>
+            </div>
+            <div class="pref-card" onclick="selectPreference('nonveg')">
+                <h3>🍗 Non-Vegetarian</h3>
+            </div>
+            <div class="pref-card" onclick="selectPreference('eggetarian')">
+                <h3>🥚 Eggetarian</h3>
+            </div>
+        </div>
+
+        <!-- Step 4: Generated Plan -->
+        <div class="step" id="step4">
+            <h2>📋 Customize Your Diet Plan</h2>
+            <p style="color: #888; margin-bottom: 20px;">Add food items to each meal type to build your plan.</p>
+            
+            <div style="margin-bottom: 20px; background: #1A1A1A; padding: 15px; border-radius: 10px; border: 1px solid #333; text-align: center;">
+                <h3 style="color: #2ecc71;">Recommended Daily Target: <span id="target-calories">0</span> kcal</h3>
+            </div>
+
+            <div id="plan-builder">
+                <!-- Dynamic Meal Builder -->
+            </div>
+            
+            <div style="margin-top: 20px; text-align: right; background: #1A1A1A; padding: 15px; border-radius: 10px; border: 1px solid #333;">
+                <h3 style="color: #DC2626;">Total Daily Calories: <span id="total-plan-calories">0</span></h3>
+            </div>
+            
+            <div style="display: flex; gap: 10px; margin-top: 15px;">
+                <button class="btn" style="background: #DC2626; flex: 1;" onclick="savePlan()">Save Plan</button>
+                <button class="btn" style="background: #333; border: 1px solid #DC2626; flex: 1;" onclick="deletePlan()">Delete Plan</button>
+            </div>
+        </div>
+
+        <div class="nav-buttons">
+            <button type="button" class="btn btn-prev" onclick="prevStep()">← Previous</button>
+            <button type="button" class="btn btn-next" onclick="nextStep()">Next →</button>
+        </div>
+    </div>
+
+    <script>
+        let currentStep = 1;
+        let userData = { goal: '', gender: 'male', age: '', weight: '', height: '', activity: 'Sedentary', preference: '' };
+        let planMeals = {
+            'Breakfast': [], 'Lunch': [], 'Dinner': [], 'Snacks': []
+        };
+
+        function showStep(step) {
+            document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
+            document.getElementById('step' + step).classList.add('active');
+            currentStep = step;
+            
+            // Update button visibility
+            document.querySelector('.btn-prev').style.visibility = step === 1 ? 'hidden' : 'visible';
+            document.querySelector('.btn-next').style.display = step === 4 ? 'none' : 'block';
+            
+            if(step === 4) {
+                calculateTargetCalories();
+                renderPlanBuilder();
+            }
+        }
+
+        function nextStep() {
+            // Validation Logic
+            if (currentStep === 1) {
+                if (!userData.goal) {
+                    alert("Please select a goal to proceed.");
+                    return;
+                }
+            } else if (currentStep === 2) {
+                if (!userData.age || !userData.weight || !userData.height) {
+                    alert("Please fill in all personal details.");
+                    return;
+                }
+                if (userData.age < 10 || userData.age > 100) {
+                    alert("Please enter a valid age between 10 and 100.");
+                    return;
+                }
+                if (userData.weight < 20 || userData.weight > 300) {
+                    alert("Please enter a valid weight between 20kg and 300kg.");
+                    return;
+                }
+                if (userData.height < 50 || userData.height > 250) {
+                    alert("Please enter a valid height between 50cm and 250cm.");
+                    return;
+                }
+            } else if (currentStep === 3) {
+                if (!userData.preference) {
+                    alert("Please select a diet preference.");
+                    return;
+                }
+            }
+
+            if (currentStep < 4) {
+                showStep(currentStep + 1);
+            }
+        }
+
+        function prevStep() {
+            if (currentStep > 1) showStep(currentStep - 1);
+        }
+
+        function selectGoal(goal) {
+            userData.goal = goal;
+            document.querySelectorAll('.goal-card').forEach(card => card.style.borderColor = '#333');
+            event.target.closest('.goal-card').style.borderColor = '#DC2626';
+        }
+
+        function selectPreference(pref) {
+            userData.preference = pref;
+            document.querySelectorAll('.pref-card').forEach(card => card.style.borderColor = '#333');
+            event.target.closest('.pref-card').style.borderColor = '#DC2626';
+        }
+
+        function calculateTargetCalories() {
+            // Mifflin-St Jeor Equation
+            let bmr = (10 * userData.weight) + (6.25 * userData.height) - (5 * userData.age);
+            
+            if (userData.gender === 'male') {
+                bmr += 5;
+            } else {
+                bmr -= 161;
+            }
+
+            let activityMultiplier = 1.2; // Sedentary
+            if (userData.activity === 'Lightly Active') activityMultiplier = 1.375;
+            if (userData.activity === 'Very Active') activityMultiplier = 1.55;
+
+            let tdee = bmr * activityMultiplier;
+            let target = tdee;
+
+            switch(userData.goal) {
+                case 'weight-loss':
+                    target -= 500;
+                    break;
+                case 'muscle-gain':
+                    target += 300;
+                    break;
+                case 'weight-gain':
+                    target += 500;
+                    break;
+            }
+
+            document.getElementById('target-calories').textContent = Math.round(target) || 0;
+        }
+
+        function renderPlanBuilder() {
+            const container = document.getElementById('plan-builder');
+            const mealTypes = ['Breakfast', 'Lunch', 'Dinner', 'Snacks'];
+
+            // --- FIX: Store current input values before re-rendering ---
+            const inputValues = {};
+            if (container.innerHTML !== '') { // Only store if it has been rendered before
+                mealTypes.forEach(type => {
+                    const nameInput = document.getElementById(`name-${type}`);
+                    if (nameInput) {
+                        inputValues[type] = {
+                            name: nameInput.value,
+                            qty: document.getElementById(`qty-${type}`).value,
+                            cal: document.getElementById(`cal-${type}`).value,
+                            placeholder: document.getElementById(`cal-${type}`).placeholder
+                        };
+                    }
+                });
+            }
+
+            container.innerHTML = '';
+            let totalDaily = 0;
+
+            mealTypes.forEach(type => {
+                const items = planMeals[type];
+                let mealTotal = items.reduce((sum, item) => sum + parseInt(item.calories), 0);
+                totalDaily += mealTotal;
+
+                let html = `
+                    <div style="background: #1A1A1A; border: 1px solid #333; border-radius: 10px; padding: 15px; margin-bottom: 20px;">
+                        <div style="display: flex; justify-content: space-between; color: #DC2626; margin-bottom: 10px; font-weight: bold; border-bottom: 1px solid #333; padding-bottom: 5px;">
+                            <span>${type}</span>
+                            <span>${mealTotal} cal</span>
+                        </div>
+                        <div style="margin-bottom: 10px;">
+                `;
+
+                items.forEach((item, index) => {
+                    html += `
+                        <div style="display: flex; justify-content: space-between; background: #000; padding: 8px; margin-bottom: 5px; border-radius: 5px; font-size: 0.9em;">
+                            <div style="display: flex; align-items: center; gap: 10px;">
+                                <img src="${item.image || 'https://via.placeholder.com/30'}" style="width: 30px; height: 30px; border-radius: 4px; object-fit: cover;">
+                                <span>${item.name} <span style="color: #666;">(${item.quantity})</span></span>
+                            </div>
+                            <div>
+                                <span style="margin-right: 10px;">${item.calories} cal</span>
+                                <button onclick="removePlanItem('${type}', ${index})" style="background: none; border: none; color: #DC2626; cursor: pointer;">&times;</button>
+                            </div>
+                        </div>
+                    `;
+                });
+
+                html += `
+                        </div>
+                        <div style="display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 5px;">
+                            <div style="position: relative;">
+                                <input type="text" id="name-${type}" placeholder="Food Item" style="width: 100%; padding: 8px; padding-right: 35px; background: #222; border: 1px solid #444; color: white; border-radius: 3px;" onkeypress="handleEnter(event, '${type}')" oninput="handleFoodInput('${type}')">
+                                <button onclick="estimateCalories('${type}', true)" title="Auto-calculate Calories" style="position: absolute; right: 2px; top: 2px; bottom: 2px; width: 30px; background: none; border: none; color: #DC2626; cursor: pointer;">
+                                    <i class="fas fa-magic"></i>
+                                </button>
+                            </div>
+                            <input type="text" id="qty-${type}" placeholder="Qty" value="1 serving" style="padding: 8px; background: #222; border: 1px solid #444; color: white; border-radius: 3px;">
+                            <input type="number" id="cal-${type}" placeholder="Cals" style="padding: 8px; background: #222; border: 1px solid #444; color: white; border-radius: 3px;">
+                            <input type="hidden" id="img-${type}">
+                            <button onclick="addPlanItem('${type}')" style="background: #333; color: white; border: 1px solid #DC2626; border-radius: 3px; cursor: pointer; padding: 0 15px;">+</button>
+                        </div>
+                    </div>
+                `;
+                container.innerHTML += html;
+            });
+            
+            // --- FIX: Restore input values after re-rendering ---
+            mealTypes.forEach(type => {
+                if (inputValues[type]) {
+                    const nameInput = document.getElementById(`name-${type}`);
+                    if (nameInput) {
+                        nameInput.value = inputValues[type].name;
+                        document.getElementById(`qty-${type}`).value = inputValues[type].qty;
+                        document.getElementById(`cal-${type}`).value = inputValues[type].cal;
+                        document.getElementById(`cal-${type}`).placeholder = inputValues[type].placeholder;
+                    }
+                }
+            });
+
+            document.getElementById('total-plan-calories').textContent = totalDaily;
+        }
+
+        function handleEnter(event, type) {
+            if (event.key === 'Enter') {
+                estimateCalories(type, true);
+            }
+        }
+
+        let debounceTimers = {};
+
+        function handleFoodInput(type) {
+            const nameVal = document.getElementById(`name-${type}`).value;
+            if (!nameVal.trim()) {
+                document.getElementById(`cal-${type}`).value = '';
+                return;
+            }
+
+            // Debounce API call to avoid too many requests while typing
+            clearTimeout(debounceTimers[type]);
+            debounceTimers[type] = setTimeout(() => {
+                estimateCalories(type);
+            }, 1000);
+        }
+
+        async function estimateCalories(type, isManual = false) {
+            const nameInput = document.getElementById(`name-${type}`);
+            const qtyInput = document.getElementById(`qty-${type}`);
+            const calInput = document.getElementById(`cal-${type}`);
+            const imgInput = document.getElementById(`img-${type}`);
+            
+            // Find the button inside the div to show loading spinner
+            const btn = nameInput.nextElementSibling;
+            
+            if (btn.disabled) return; // Prevent double submission
+            
+            const foodName = nameInput.value;
+            const quantity = qtyInput.value || '1 serving';
+            
+            if (!foodName) {
+                if (isManual) alert("Please enter a food name first");
+                return;
+            }
+            
+            const token = localStorage.getItem('token');
+            if (!token) { 
+                if (isManual) alert("Please login to use AI features"); 
+                return; 
+            }
+            
+            // Loading state
+            const originalIcon = btn.innerHTML;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+            btn.disabled = true;
+            calInput.placeholder = "Estimating...";
+            
+            try {
+                const response = await fetch('/api/estimate-calories', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+                    body: JSON.stringify({ food_name: foodName, quantity: quantity })
+                });
+                const data = await response.json();
+                if (data.calories > 0) {
+                    calInput.value = data.calories;
+                    calInput.placeholder = "Cals";
+                    if(data.image) imgInput.value = data.image;
+                } else {
+                    calInput.value = ''; // Clear previous value
+                    calInput.placeholder = "Not found";
+                    if (isManual) {
+                        alert("Could not estimate calories. Please enter manually.");
+                    }
+                    calInput.focus();
+                }
+            } catch (e) { 
+                console.error(e); 
+                calInput.placeholder = "Error";
+            } 
+            finally { btn.innerHTML = originalIcon; btn.disabled = false; }
+        }
+
+        async function addPlanItem(type) {
+            const nameInput = document.getElementById(`name-${type}`);
+            const qtyInput = document.getElementById(`qty-${type}`);
+            const calInput = document.getElementById(`cal-${type}`);
+            const imgInput = document.getElementById(`img-${type}`);
+            
+            const name = nameInput.value;
+            const qty = qtyInput.value;
+            
+            if(!name) {
+                alert("Please enter a food name");
+                return;
+            }
+
+            // If calories are missing, try to fetch them automatically
+            if(!calInput.value) {
+                const magicBtn = nameInput.nextElementSibling;
+                const addBtn = calInput.nextElementSibling;
+                const originalText = addBtn.innerText;
+                
+                // Show loading on Add button
+                addBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+                addBtn.disabled = true;
+
+                // If magic button is disabled, it means estimation is already running (e.g. from onchange)
+                if(magicBtn.disabled) {
+                    const addBtn = calInput.nextElementSibling;
+                    const originalText = addBtn.innerText;
+                    addBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+                    addBtn.disabled = true;
+                    
+                    // Wait for existing request to finish
+                    while(magicBtn.disabled) {
+                        await new Promise(r => setTimeout(r, 100));
+                    }
+                    
+                    addBtn.innerHTML = originalText;
+                    addBtn.disabled = false;
+                    // If still empty after background task, try explicitly to get feedback
+                    if(!calInput.value) {
+                        await estimateCalories(type, true);
+                    }
+                } else {
+                    // Not running, so we trigger it
+                    const addBtn = calInput.nextElementSibling;
+                    const originalText = addBtn.innerText;
+                    addBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+                    addBtn.disabled = true;
+                    
+                    await estimateCalories(type, true);
+                    
+                    addBtn.innerHTML = originalText;
+                    addBtn.disabled = false;
+                }
+                
+                addBtn.innerHTML = originalText;
+                addBtn.disabled = false;
+            }
+            
+            const cal = calInput.value;
+            const img = imgInput.value;
+            
+            if(name && cal) {
+                planMeals[type].push({
+                    name: name,
+                    quantity: qty || '1 serving',
+                    calories: parseInt(cal),
+                    image: img
+                });
+                
+                // Clear the inputs for the current type *before* re-rendering
+                // so the state is saved correctly.
+                nameInput.value = '';
+                qtyInput.value = '1 serving';
+                calInput.value = '';
+                imgInput.value = '';
+                calInput.placeholder = 'Cals';
+
+                renderPlanBuilder();
+            } else {
+                if(!calInput.value) calInput.focus();
+            }
+        }
+
+        function removePlanItem(type, index) {
+            planMeals[type].splice(index, 1);
+            renderPlanBuilder();
+        }
+
+        async function savePlan() {
+            const token = localStorage.getItem('token');
+            if (!token) { alert("Please login first"); return; }
+            
+            const formattedMeals = [];
+            for(const [type, items] of Object.entries(planMeals)) {
+                if(items.length > 0) formattedMeals.push({ type: type, items: items });
+            }
+            
+            try {
+                const response = await fetch('/api/save-plan', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+                    body: JSON.stringify({ name: "My Custom Plan", meals: formattedMeals, goal: userData.goal })
+                });
+                
+                if(response.ok) {
+                    alert('Plan saved successfully!');
+                    location.href = '/dashboard';
+                } else alert('Failed to save plan');
+            } catch(e) { console.error(e); alert('Error saving plan'); }
+        }
+
+        async function deletePlan() {
+            if(!confirm("Are you sure you want to delete this plan?")) return;
+            
+            const token = localStorage.getItem('token');
+            if (token) {
+                try {
+                    await fetch('/api/delete-plan', {
+                        method: 'DELETE',
+                        headers: { 'Authorization': 'Bearer ' + token }
+                    });
+                } catch(e) { console.error(e); }
+            }
+            
+            // Clear local state
+            planMeals = { 'Breakfast': [], 'Lunch': [], 'Dinner': [], 'Snacks': [] };
+            renderPlanBuilder();
+            alert("Plan deleted/cleared.");
+        }
+
+        // Load existing plan if available (Edit Mode)
+        async function loadExistingPlan() {
+            const token = localStorage.getItem('token');
+            if (!token) return;
+
+            try {
+                const response = await fetch('/api/get-plan', {
+                    headers: { 'Authorization': 'Bearer ' + token }
+                });
+                const data = await response.json();
+
+                if (data.success && data.plan) {
+                    // Populate planMeals with existing data
+                    data.plan.meals.forEach(meal => {
+                        if (planMeals[meal.type]) {
+                            planMeals[meal.type] = meal.items.map(item => ({
+                                name: item.name,
+                                quantity: item.quantity,
+                                calories: item.calories,
+                                image: item.image
+                            }));
+                        }
+                    });
+                }
+            } catch (e) { console.error("Error loading existing plan", e); }
+        }
+
+        // Auto-save form data
+        document.getElementById('gender')?.addEventListener('change', (e) => userData.gender = e.target.value);
+        document.getElementById('age')?.addEventListener('input', (e) => userData.age = e.target.value);
+        document.getElementById('weight')?.addEventListener('input', (e) => userData.weight = e.target.value);
+        document.getElementById('height')?.addEventListener('input', (e) => userData.height = e.target.value);
+        document.getElementById('activity')?.addEventListener('change', (e) => userData.activity = e.target.value);
+        
+        // Initialize based on URL params
+        document.addEventListener('DOMContentLoaded', async () => {
+            const urlParams = new URLSearchParams(window.location.search);
+            if (urlParams.get('edit') === 'true') {
+                await loadExistingPlan();
+                showStep(4);
+            } else {
+                showStep(1);
+                loadExistingPlan();
+            }
+        });
+    </script>
+</body>
+</html>

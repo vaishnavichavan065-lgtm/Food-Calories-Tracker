@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Login | Food Tracker</title>
+    <link rel="stylesheet" href="/static/css/theme.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { background: #050505; color: white; font-family: Arial, sans-serif; }
+        .admin-container { max-width: 400px; margin: 100px auto; padding: 2rem; background: #111; border: 1px solid #333; border-radius: 10px; box-shadow: 0 0 20px rgba(220, 38, 38, 0.2); }
+        .admin-header { text-align: center; margin-bottom: 2rem; color: #DC2626; }
+        .form-group { margin-bottom: 1.5rem; }
+        .form-group label { display: block; margin-bottom: 0.5rem; color: #888; }
+        .form-control { width: 100%; padding: 10px; background: #000; border: 1px solid #333; color: white; border-radius: 5px; }
+        .btn-admin { width: 100%; padding: 12px; background: #DC2626; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; }
+        .btn-admin:hover { background: #b91c1c; }
+        .alert { padding: 10px; margin-bottom: 15px; border-radius: 5px; display: none; text-align: center; }
+        .alert-error { background: rgba(220, 38, 38, 0.2); color: #ff6b6b; border: 1px solid #DC2626; }
+    </style>
+</head>
+<body>
+    <div class="admin-container">
+        <div class="admin-header">
+            <i class="fas fa-user-shield fa-3x"></i>
+            <h2 style="margin-top: 10px;">Admin Portal</h2>
+        </div>
+
+        <div id="alert" class="alert alert-error"></div>
+
+        <form id="adminLoginForm">
+            <div class="form-group">
+                <label>Admin Email</label>
+                <input type="email" id="email" class="form-control" placeholder="email">
+                <label>Password</label>
+                <div class="password-wrapper">
+                    <input type="password" id="password" class="form-control" placeholder="••••••••" required>
+                    <i class="fas fa-eye toggle-password" onclick="togglePassword('password', this)"></i>
+                </div>
+            </div>
+            <button type="submit" class="btn-admin">LOGIN</button>
+        </form>
+        
+        <div style="text-align: center; margin-top: 20px;">
+            <a href="/" style="color: #666; text-decoration: none; font-size: 0.9em;">Back to Website</a>
+        </div>
+    </div>
+
+    <script>
+        function togglePassword(inputId, icon) {
+            const input = document.getElementById(inputId);
+            if (input.type === "password") {
+                input.type = "text";
+                icon.classList.replace("fa-eye", "fa-eye-slash");
+            } else {
+                input.type = "password";
+                icon.classList.replace("fa-eye-slash", "fa-eye");
+            }
+        }
+
+        document.getElementById('adminLoginForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const alertDiv = document.getElementById('alert');
+            const btn = this.querySelector('button');
+
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Verifying...';
+            btn.disabled = true;
+
+            try {
+                const response = await fetch('/api/admin/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok && data.success) {
+                    localStorage.setItem('admin_token', data.access_token);
+                    window.location.href = '/admin/dashboard';
+                } else {
+                    alertDiv.textContent = data.error || 'Login failed';
+                    alertDiv.style.display = 'block';
+                    btn.innerHTML = 'LOGIN';
+                    btn.disabled = false;
+                }
+            } catch (error) {
+                console.error(error);
+                alertDiv.textContent = 'Server error';
+                alertDiv.style.display = 'block';
+            }
+        });
+    </script>
+</body>
+</html>
